@@ -8,7 +8,8 @@ class GoogleSheetsReporter implements Reporter {
       suite: test.parent.title || 'E2E Suite',
       title: test.title,
       browser: test.parent.project()?.name || 'chromium',
-      status: result.status,
+      // An expected failure (test.fail for a known bug) is reported as "known bug", not "passed" or "failed".
+      status: test.expectedStatus === 'failed' && result.status === 'failed' ? 'known bug' : result.status,
       duration: (result.duration / 1000).toFixed(2),
     });
   }

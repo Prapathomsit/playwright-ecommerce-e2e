@@ -1,77 +1,71 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage } from '../pages/LoginPage';
+import { InventoryPage } from '../pages/InventoryPage';
+import { CartPage } from '../pages/CartPage';
+import { CheckoutPage } from '../pages/CheckoutPage';
+
+const PASSWORD = 'secret_sauce';
 
 test.describe('Authentication & Cart Module', () => {
-  test('TC-01: Valid user should login and add product to cart', async ({ page }) => {
+  test('TC-01: Valid user can log in and add a product to the cart', async ({ page }) => {
     const loginPage = new LoginPage(page);
+    const inventory = new InventoryPage(page);
 
-    // 1. Arrange: เปิดหน้าเว็บ
     await loginPage.goto();
-
-    // 2. Act: ล็อกอินด้วยผู้ใช้ปกติ
-    await loginPage.login('standard_user', 'secret_sauce');
-
-    // 3. Assert: เช็กว่าเข้าหน้าสินค้าสำเร็จ
+    await loginPage.login('standard_user', PASSWORD);
     await expect(page).toHaveURL('https://www.saucedemo.com/inventory.html');
 
-    // Act & Assert ต่อเนื่อง: กดเพิ่มกระเป๋าลงตะกร้า แล้วเช็กว่าเลขตะกร้าเปลี่ยนเป็น 1
-    await page.locator('[data-test="add-to-cart-sauce-labs-backpack"]').click();
-    await expect(page.locator('.shopping_cart_badge')).toHaveText('1');
+    await inventory.addToCart('sauce-labs-backpack');
+    await expect(inventory.cartBadge).toHaveText('1');
   });
 
-  test('TC-02: Locked out user should see an error message', async ({ page }) => {
+  test('TC-02: Locked-out user sees an error message', async ({ page }) => {
     const loginPage = new LoginPage(page);
 
     await loginPage.goto();
-    await loginPage.login('locked_out_user', 'secret_sauce');
+    await loginPage.login('locked_out_user', PASSWORD);
 
-    // Assert: เช็กว่ากรอบแจ้งเตือนสีแดงแสดงข้อความถูกต้อง
     await expect(loginPage.errorMessage).toBeVisible();
     await expect(loginPage.errorMessage).toContainText('Sorry, this user has been locked out.');
   });
 });
 
 test.describe('Checkout & UI Integrity Module', () => {
-  test('TC-03: Detect UI Bug - Problem user sees broken checkout behavior', async ({ page }) => {
+  test('TC-03: Checkout form keeps the first and last name the user types', async ({ page }) => {
+    // Known bug: for problem_user, typing in Last Name overwrites First Name.
+    // The test asserts the correct behaviour, so it is expected to fail until the bug is fixed.
+    test.fail(true, 'Known bug: Last Name input overwrites First Name for problem_user');
+
     const loginPage = new LoginPage(page);
+    const inventory = new InventoryPage(page);
+    const cart = new CartPage(page);
+    const checkout = new CheckoutPage(page);
 
     await loginPage.goto();
-    await loginPage.login('problem_user', 'secret_sauce');
+    await loginPage.login('problem_user', PASSWORD);
+    await inventory.addToCart('sauce-labs-backpack');
+    await inventory.openCart();
+    await cart.checkout();
 
-    // หยิบของใส่ตะกร้าและไปหน้ากรอกชื่อชำระเงิน
-    await page.locator('[data-test="add-to-cart-sauce-labs-backpack"]').click();
-    await page.locator('.shopping_cart_link').click();
-    await page.locator('[data-test="checkout"]').click();
+    await checkout.fillName('Prapathomsit', 'Attapakkanon');
 
-    // ลองกรอกชื่อและนามสกุล
-    await page.locator('[data-test="firstName"]').fill('Prapathomsit');
-    await page.locator('[data-test="lastName"]').fill('Attapakkanon');
-
-    // ในเว็บนี้ problem_user มีบั๊กคือช่องนามสกุลจะพิมพ์ไม่ติด! เราเขียนเทสจับจุดนี้ไว้โชว์กรรมการ
-    const lastNameValue = await page.locator('[data-test="lastName"]').inputValue();
-    expect(lastNameValue).toBe(''); // ยืนยันว่าเจอบั๊กช่องนามสกุลว่างเปล่าจริง
+    await expect(checkout.firstNameInput).toHaveValue('Prapathomsit');
+    await expect(checkout.lastNameInput).toHaveValue('Attapakkanon');
   });
 });
 
-test.describe('Performance & Load Module', () => {
-  test('TC-04: Performance Glitch User timing check', async ({ page }) => {
+test.describe('Performance Module', () => {
+  test('TC-04: Product list loads within 10 seconds for a slow user', async ({ page }) => {
     const loginPage = new LoginPage(page);
+    const inventory = new InventoryPage(page);
     await loginPage.goto();
 
-    // 1. เริ่มจับเวลา (Start Timer)
     const startTime = Date.now();
+    await loginPage.login('performance_glitch_user', PASSWORD);
+    await inventory.inventoryList.waitFor({ state: 'visible' });
+    const duration = (Date.now() - startTime) / 1000;
 
-    // 2. กด Login และรอจนกว่า "รายการสินค้า" ในหน้าถัดไปจะโหลดเสร็จสมบูรณ์
-    await loginPage.login('performance_glitch_user', 'secret_sauce');
-    await page.locator('.inventory_list').waitFor({ state: 'visible' });
-
-    // 3. หยุดจับเวลาและคำนวณเป็นวินาที
-    const endTime = Date.now();
-    const duration = (endTime - startTime) / 1000;
-
-    console.log(`⏱️ เวลาที่ใช้ในการโหลดของ performance_glitch_user: ${duration} วินาที`);
-
-    // 4. เช็กว่าเวลาต้องมากกว่า 2 วินาทีขึ้นไป
-    expect(duration).toBeGreaterThan(2);
+    console.log(`performance_glitch_user: product list loaded in ${duration} s`);
+    expect(duration).toBeLessThan(10);
   });
 });

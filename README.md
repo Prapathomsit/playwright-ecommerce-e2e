@@ -12,8 +12,8 @@ I built this project to practise the core skills of a QA automation tester: desi
 |---|---|---|
 | TC-01 | Logs in and adds a product to the cart | `standard_user` |
 | TC-02 | Shows an error for a locked-out account | `locked_out_user` |
-| TC-03 | Catches the checkout bug where Last Name does not keep its value | `problem_user` |
-| TC-04 | Measures how long products take to load, using an explicit wait | `performance_glitch_user` |
+| TC-03 | Checks that the checkout form keeps the first and last name. Marked with `test.fail` because of a known bug: typing a last name overwrites the first name | `problem_user` |
+| TC-04 | Checks that the product list loads within 10 seconds | `performance_glitch_user` |
 
 ## Run locally
 
@@ -25,11 +25,11 @@ npm test
 
 Use `npm run test:headed` to watch the browser, `npm run test:ui` to use Playwright's interactive runner, or `npm run test:report` to open the latest HTML report.
 
-Results are sent to Google Sheets only when `GOOGLE_SHEETS_WEBHOOK` is set.
+Results are sent to Google Sheets only when `GOOGLE_SHEETS_WEBHOOK` is set. A test that fails because of a known bug is reported as `known bug`.
 
 ## Structure
 
-- `pages/LoginPage.ts`: page object for the login page
+- `pages/`: one page object per page (login, inventory, cart, checkout), so a UI change means editing one file
 - `tests/saucedemo.spec.ts`: test cases
 - `tests/google-sheets-reporter.ts`: custom reporter that posts results to the webhook
 - `.github/workflows/playwright.yml`: CI on push, pull request and daily at 02:00 (Bangkok time)
